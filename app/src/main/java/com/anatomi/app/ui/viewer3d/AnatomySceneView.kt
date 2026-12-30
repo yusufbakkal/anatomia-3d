@@ -2,6 +2,7 @@ package com.anatomi.app.ui.viewer3d
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,8 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
+import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Skybox
+import com.google.android.filament.gltfio.MaterialProvider
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.Scene
 import io.github.sceneview.environment.Environment
@@ -253,7 +256,7 @@ fun AnatomySceneView(
             .intensity(28_000f)
             .build(engine)
         val skybox = Skybox.Builder()
-            .color(0.085f, 0.102f, 0.118f, 1.0f)
+            .color(0.022f, 0.028f, 0.034f, 1.0f)
             .build(engine)
         Environment(indirectLight = indirectLight, skybox = skybox)
     }
@@ -282,36 +285,37 @@ fun AnatomySceneView(
     }
 
     // Material pools managed strictly on Filament lifecycle (never mutating shared glTF materials)
+    // Uses Filament gltfio Ubershader so KHR_mesh_quantization & EXT_meshopt_compression render cleanly!
     val tissueMaterialPool = remember(materialLoader) { HashMap<String, MaterialInstance>() }
     val highlightMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            color = Color(0xFFFFD15C),
-            metallic = 0.15f,
-            roughness = 0.28f,
-            reflectance = 0.6f
-        )
+        val key = MaterialProvider.MaterialKey().apply {
+            doubleSided = true
+            unlit = false
+        }
+        materialLoader.createUbershaderInstance(key).apply {
+            setParameter("baseColorFactor", 1.0f, 0.82f, 0.36f, 1.0f)
+            setParameter("emissiveFactor", 0.42f, 0.28f, 0.0f)
+            setParameter("roughnessFactor", 0.30f)
+            setParameter("metallicFactor", 0.12f)
+        }
     }
     var ghostMaterial by remember(materialLoader) {
+        val key = MaterialProvider.MaterialKey().apply {
+            doubleSided = true
+            alphaMode = 2 // BLEND
+        }
         mutableStateOf(
-            materialLoader.createColorInstance(
-                color = Color(0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f)),
-                metallic = 0.0f,
-                roughness = 0.7f,
-                reflectance = 0.2f
-            )
+            materialLoader.createUbershaderInstance(key).apply {
+                setParameter("baseColorFactor", 0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f))
+                setParameter("roughnessFactor", 0.72f)
+                setParameter("metallicFactor", 0.0f)
+            }
         )
     }
 
     // Update ghost material safely when opacity slider changes
     LaunchedEffect(ghostOpacity) {
-        val prev = ghostMaterial
-        ghostMaterial = materialLoader.createColorInstance(
-            color = Color(0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f)),
-            metallic = 0.0f,
-            roughness = 0.7f,
-            reflectance = 0.2f
-        )
-        runCatching { materialLoader.destroyMaterialInstance(prev) }
+        ghostMaterial.setParameter("baseColorFactor", 0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f))
     }
 
     // Loaded systems keyed by "$gender:$glbSystemId"
@@ -335,14 +339,24 @@ fun AnatomySceneView(
     }
 
     fun getOrCreateTissueMaterial(spec: TissueMaterialSpec): MaterialInstance {
-        val key = "${spec.color.value}_${spec.roughness}_${spec.metallic}"
+        val isTranslucent = spec.color.alpha < 0.99f
+        val key = "${spec.color.value}_${spec.roughness}_${spec.metallic}_$isTranslucent"
         return tissueMaterialPool.getOrPut(key) {
-            materialLoader.createColorInstance(
-                color = spec.color,
-                metallic = spec.metallic,
-                roughness = spec.roughness,
-                reflectance = spec.reflectance
-            )
+            val matKey = MaterialProvider.MaterialKey().apply {
+                doubleSided = true
+                alphaMode = if (isTranslucent) 2 else 0 // 2 = BLEND, 0 = OPAQUE
+            }
+            materialLoader.createUbershaderInstance(matKey).apply {
+                setParameter(
+                    "baseColorFactor",
+                    spec.color.red,
+                    spec.color.green,
+                    spec.color.blue,
+                    spec.color.alpha
+                )
+                setParameter("roughnessFactor", spec.roughness)
+                setParameter("metallicFactor", spec.metallic)
+            }
         }
     }
 
@@ -373,6 +387,10 @@ fun AnatomySceneView(
                 val center = modelNode.center
                 val maxDim = max(size.x, max(size.y, size.z)).coerceAtLeast(0.001f)
                 val scale = TARGET_BODY_HEIGHT / maxDim
+                Log.i(
+                    "AnatomyScene",
+                    "Loaded $assetPath renderables=${modelNode.renderableNodes.size} size=$size center=$center scale=$scale"
+                )
                 GenderTransform(
                     scale = scale,
                     offset = Float3(-center.x * scale, -center.y * scale, -center.z * scale)
@@ -381,6 +399,8 @@ fun AnatomySceneView(
 
             modelNode.scale = Scale(transform.scale)
             modelNode.position = Position(transform.offset.x, transform.offset.y, transform.offset.z)
+            modelNode.isShadowCaster = false
+            modelNode.isShadowReceiver = false
 
             val parts = ArrayList<PartRecord>(modelNode.renderableNodes.size)
             for (rNode in modelNode.renderableNodes) {
