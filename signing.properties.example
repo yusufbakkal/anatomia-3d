@@ -1,0 +1,8 @@
+# Google Play Upload Keystore Şablonu
+# Bu dosyayı 'signing.properties' adıyla kopyalayıp kendi keystore bilgilerinizi girin (asla git'e commit etmeyin!)
+# Keystore üretmek için:
+# keytool -genkey -v -keystore anatomia-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias anatomia
+storeFile=anatomia-upload.jks
+storePassword=CHANGE_ME
+keyAlias=anatomia
+keyPassword=CHANGE_ME

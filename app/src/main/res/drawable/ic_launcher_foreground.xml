@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer orbital ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2DD4BF"
+        android:strokeWidth="3.5"
+        android:pathData="M54,24A30,30 0 1,1 53.99,24Z" />
+    <!-- Stylized anatomical spine & ribcage emblem -->
+    <path
+        android:fillColor="#E6D7B9"
+        android:pathData="M52,32h4v44h-4z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E6D7B9"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M38,42C44,39 64,39 70,42M36,50C43,47 65,47 72,50M39,58C45,55 63,55 69,58M43,66C48,64 60,64 65,66" />
+    <!-- Highlight heart/focus node -->
+    <path
+        android:fillColor="#F5B800"
+        android:pathData="M59,49m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>
