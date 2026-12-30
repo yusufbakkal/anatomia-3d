@@ -1,7 +1,10 @@
 """
-Z-Anatomy Blender 4.x Headless Export Pipeline
+Z-Anatomy / HuBMAP Blender 4.x Headless Export Pipeline
+Supports both male and female source .blend files and emits exact ModelAssetProvider filenames.
+
 Usage:
-  blender --background Startup.blend --python tools/blender_pipeline/export_z_anatomy.py -- --out build_assets
+  blender --background Startup.blend --python tools/blender_pipeline/export_z_anatomy.py -- --gender male --out build_assets
+  blender --background FemaleAtlas.blend --python tools/blender_pipeline/export_z_anatomy.py -- --gender female --out build_assets
 """
 import argparse
 import json
@@ -20,19 +23,20 @@ SYSTEM_COLLECTIONS = {
     "pns": ["7: Nervous", "Peripheral"],
     "sensory": ["7: Nervous", "Sense"],
     "visceral": ["8: Visceral", "Visceral"],
-    "reproductive_male": ["8: Visceral", "Genital"],
+    "reproductive": ["8: Visceral", "Genital", "Reproductive"],
     "integumentary_contour": ["Skin", "Integument"],
 }
 
 LOD_RATIOS = {
-    "lod0": 0.65,  # High-Poly isolated view
-    "lod1": 0.22,  # Interactive mobile 450K-650K tri budget
+    "lod0": 0.65,  # High-Poly for HIGH/ULTRA quality or isolated inspection
+    "lod1": 0.22,  # Mobile interactive budget (450K-650K tris total)
 }
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
+    parser.add_argument("--gender", choices=["male", "female"], default="male")
     parser.add_argument("--out", default="build_assets")
     return parser.parse_args(argv)
 
@@ -48,6 +52,14 @@ def collect_meshes_for_system(keywords):
     return result
 
 
+def count_triangles(objs):
+    total = 0
+    for obj in objs:
+        for poly in obj.data.polygons:
+            total += max(0, len(poly.vertices) - 2)
+    return total
+
+
 def export_glb(objs, out_path, decimate_ratio):
     bpy.ops.object.select_all(action="DESELECT")
     temp_mods = []
@@ -55,7 +67,8 @@ def export_glb(objs, out_path, decimate_ratio):
         obj.hide_viewport = False
         obj.hide_set(False)
         obj.select_set(True)
-        if decimate_ratio < 0.99 and len(obj.data.polygons) > 300:
+        # Preserve small delicate structures (ossicles, fine nerves, small vessels)
+        if decimate_ratio < 0.99 and len(obj.data.polygons) > 600:
             mod = obj.modifiers.new(name="AnatomiaLOD", type="DECIMATE")
             mod.ratio = decimate_ratio
             temp_mods.append((obj, mod))
@@ -81,16 +94,26 @@ def export_glb(objs, out_path, decimate_ratio):
 def main():
     args = parse_args()
     metadata = []
+    report = []
     for sys_id, keywords in SYSTEM_COLLECTIONS.items():
         objs = collect_meshes_for_system(keywords)
         if not objs:
             continue
+        base_name = f"reproductive_{args.gender}" if sys_id == "reproductive" else sys_id
         for lod_name, ratio in LOD_RATIOS.items():
-            out_glb = os.path.join(args.out, "raw_glb", f"{sys_id}_{lod_name}.glb")
+            out_glb = os.path.join(args.out, "raw_glb", args.gender, f"{base_name}_{lod_name}.glb")
             export_glb(objs, out_glb, ratio)
+            size_bytes = os.path.getsize(out_glb) if os.path.exists(out_glb) else 0
+            report.append({
+                "file": f"models/{args.gender}/{base_name}_{lod_name}.glb",
+                "meshes": len(objs),
+                "triangles_source": count_triangles(objs),
+                "decimate_ratio": ratio,
+                "size_bytes": size_bytes,
+            })
         for obj in objs:
             metadata.append({
-                "nodeId": obj.name.lower().replace(" ", "_").replace(".", "_"),
+                "nodeId": f"{args.gender}_{obj.name.lower().replace(' ', '_').replace('.', '_')}",
                 "rawMeshName": obj.name,
                 "systemId": sys_id,
                 "latinName": obj.name,
@@ -100,11 +123,14 @@ def main():
                 "depthLayer": 1,
             })
 
-    meta_path = os.path.join(args.out, "anatomy_metadata_exported.json")
     os.makedirs(args.out, exist_ok=True)
+    meta_path = os.path.join(args.out, f"anatomy_metadata_{args.gender}.json")
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(metadata, f, ensure_ascii=False, indent=2)
-    print(f"Exported {len(metadata)} node records -> {meta_path}")
+    report_path = os.path.join(args.out, f"export_report_{args.gender}.json")
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(f"Exported {len(metadata)} nodes ({args.gender}) -> {meta_path}")
 
 
 if __name__ == "__main__":

@@ -15,11 +15,17 @@ enum class BodyGender(val key: String, val labelTr: String) {
     FEMALE("female", "Kadın")
 }
 
-enum class RenderQualityProfile(val labelTr: String, val msaaSamples: Int, val ssaoEnabled: Boolean, val minScale: Float) {
-    LOW("Düşük", 1, false, 0.65f),
-    MEDIUM("Orta", 2, false, 0.80f),
-    HIGH("Yüksek", 4, true, 0.90f),
-    ULTRA("Ultra", 4, true, 1.00f)
+enum class RenderQualityProfile(
+    val labelTr: String,
+    val msaaSamples: Int,
+    val ssaoEnabled: Boolean,
+    val minScale: Float,
+    val useHighDetailLod: Boolean
+) {
+    LOW("Düşük", 1, false, 0.65f, false),
+    MEDIUM("Orta", 2, false, 0.80f, false),
+    HIGH("Yüksek", 4, true, 0.90f, true),
+    ULTRA("Ultra", 4, true, 1.00f, true)
 }
 
 enum class StudioBackgroundTheme(val labelTr: String, val linearRgb: FloatArray, val uiBg: Color) {

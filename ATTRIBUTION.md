@@ -1,103 +1,68 @@
-# Atıf / Attribution
+# Atıf ve Lisans Bildirimleri / Attribution
 
-Bu depodaki 3B anatomi verisi bize ait değildir. Aşağıdaki açık kaynak projelerden
-türetilmiştir ve **CC BY-SA** lisansı gereği atıf zorunludur.
-
-The 3D anatomical data in this repository is **not ours**. It is derived from the
-open-source projects below. Attribution is **required** under CC BY-SA.
+Bu uygulamadaki 3B anatomi modelleri tarafımızca üretilmemiştir; aşağıdaki açık kaynak bilimsel projelerden türetilmiştir. **CC BY-SA** koşulları gereği atıf ve ShareAlike yükümlülükleri zorunludur.
 
 ---
 
-## 1. BodyParts3D
+## 1. 3B Model Kaynakları
 
-> **BodyParts3D, © The Database Center for Life Science (DBCLS)**
-> licensed under **CC BY-SA 2.1 Japan**
+### BodyParts3D
+- **Kaynak:** BodyParts3D, © The Database Center for Life Science (DBCLS)
+- **Lisans:** CC BY-SA 2.1 Japan — https://creativecommons.org/licenses/by-sa/2.1/jp/
+- **Bağlantı:** https://lifesciencedb.jp/bp3d/
+- **Katkı:** İnsan anatomisinin temel 3B mesh rekonstrüksiyonları (Z-Anatomy üzerinden).
 
-- https://lifesciencedb.jp/bp3d/
-- İnsan anatomisinin özgün 3B rekonstrüksiyonu (2003→).
+### Z-Anatomy
+- **Kaynak:** Z-Anatomy — The libre 3D atlas of anatomy
+- **Lisans:** CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/
+- **Bağlantı:** https://www.z-anatomy.com/ • https://github.com/Z-Anatomy/Models-of-human-anatomy
+- **Katkı:** Terminologia Anatomica (TA2) ile düzenlenmiş ve adlandırılmış erkek anatomi sistemleri (`systems/*.glb` -> `app/src/main/assets/models/male/*.glb`).
 
-## 2. Z-Anatomy
-
-> **Z-Anatomy — The libre 3D atlas of anatomy**
-> licensed under **CC BY-SA 4.0**
-
-- https://www.z-anatomy.com/
-- https://github.com/Z-Anatomy/Models-of-human-anatomy
-- BodyParts3D verisinin yeniden düzenlenmiş, adlandırılmış ve Terminologia
-  Anatomica (TA2) ile eşleştirilmiş Blender atlası.
-
-`systems/*.glb` dosyaları Z-Anatomy `Startup.blend` dosyasından
-`tools/export_systems.py` ile üretilmiştir (koleksiyon seçimi + decimate + glTF).
-Geometri **indirgenmiştir**, anatomik içerik değiştirilmemiştir.
-
-## 2b. Human Reference Atlas — female body
-
-> **Kristen Browne and Heidi Schlehlein, Human Reference Atlas / HuBMAP,
-> *3D Reference Organ Set for Female*, v1.10 and v1.5**
-> licensed under **CC BY 4.0** — https://creativecommons.org/licenses/by/4.0/
-
-- Reference library: https://humanatlas.io/3d-reference-library
-- v1.10: https://cdn.humanatlas.io/digital-objects/ref-organ/united-female/v1.10/assets/3d-vh-f-united.glb
-- v1.5 (ischium and pubis only, dropped from v1.10; same coordinate frame):
-  https://cdn.humanatlas.io/digital-objects/ref-organ/united-female/v1.5/assets/3d-vh-f-united.glb
-- Built on the Visible Human Dataset, U.S. National Library of Medicine.
-
-`systems-female/*.glb` are produced by `tools/female/build.mjs`: transforms baked,
-coincident vertices welded, geometry simplified (meshoptimizer, ≤1% relative error
-per structure, 7.7M → 2.1M triangles), names cleaned and a few source spelling
-errors corrected for display (e.g. "Jejenum" → "Jejunum").
-
-The female source has no skull, ribs, shoulder girdle, arm, hand or foot bones.
-These are **borrowed from the male atlas above** (BodyParts3D / Z-Anatomy), placed
-by a least-squares uniform scale + translation onto landmarks both bodies share
-(head: C1–C2, eyes, upper teeth and the cranial vault inside the female head skin;
-thorax: T1–T12, manubrium, sternum; feet: tibia and fibula), with each arm turned
-about the shoulder to follow the female arm. Fit parameters: `data/female-fit.json`.
-They are tagged `[male-derived]`, drawn blue-grey, and can be switched off. They
-carry none of the skeletal differences between the sexes outside the pelvis.
-
-Because they include those CC BY-SA bones, the `systems-female/*.glb` files as a
-whole are distributed under **CC BY-SA 4.0**, with attribution to both sources.
+### Human Reference Atlas — Female Body (HuBMAP)
+- **Kaynak:** Kristen Browne & Heidi Schlehlein, *3D Reference Organ Set for Female* (v1.10 / v1.5)
+- **Lisans:** CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+- **Bağlantı:** https://humanatlas.io/3d-reference-library
+- **Katkı:** Kadın iç organları, deri ve pelvik yapılar (`systems-female/*.glb` -> `app/src/main/assets/models/female/*.glb`). Eksik kafatası/kaburga/ekstremite kemikleri erkek Z-Anatomy/BodyParts3D kaynağından aktarıldığı için (`[male-derived]`), kadın GLB paketleri bir bütün olarak **CC BY-SA 4.0** ile dağıtılır.
 
 ---
 
-## 3. Code and font
+## 2. Paketlenen Gerçek GLB Envanteri ve Yol Eşlemesi
 
-- three.js r188, MIT — https://github.com/mrdoob/three.js (`vendor/three/LICENSE`)
-- three-mesh-bvh 0.10.1 (Garrett Johnson), MIT — https://github.com/gkjohnson/three-mesh-bvh (`vendor/three-mesh-bvh/LICENSE`)
-- meshoptimizer decoder (Arseny Kapoulkine), MIT — https://github.com/zeux/meshoptimizer
-- Inter (Rasmus Andersson) and JetBrains Mono (JetBrains), SIL OFL 1.1 — `vendor/fonts/`
+| Android Asset Yolu | Eski Kaynak Yolu | Kaynak | Node / Mesh | Üçgen | Boyut | Sıkıştırma |
+| :--- | :--- | :--- | ---: | ---: | ---: | :--- |
+| `models/male/iskelet.glb` | `systems/iskelet.glb` | BodyParts3D / Z-Anatomy | 277 / 233 | 320.179 | 1,30 MB | Meshopt + Quantization |
+| `models/male/eklem.glb` | `systems/eklem.glb` | BodyParts3D / Z-Anatomy | 413 / 412 | 172.439 | 0,93 MB | Meshopt + Quantization |
+| `models/male/kas.glb` | `systems/kas.glb` | BodyParts3D / Z-Anatomy | 683 / 625 | 442.555 | 1,90 MB | Meshopt + Quantization |
+| `models/male/dolasim.glb` | `systems/dolasim.glb` | BodyParts3D / Z-Anatomy | 676 / 676 | 448.731 | 2,18 MB | Meshopt + Quantization |
+| `models/male/lenf.glb` | `systems/lenf.glb` | BodyParts3D / Z-Anatomy | 163 / 111 | 95.762 | 0,41 MB | Meshopt + Quantization |
+| `models/male/sinir.glb` | `systems/sinir.glb` | BodyParts3D / Z-Anatomy | 582 / 549 | 436.608 | 1,95 MB | Meshopt + Quantization |
+| `models/male/ic-organlar.glb` | `systems/ic-organlar.glb` | BodyParts3D / Z-Anatomy | 120 / 117 | 261.853 | 1,42 MB | Meshopt + Quantization |
+| `models/female/deri.glb` | `systems-female/deri.glb` | HuBMAP (CC BY 4.0) | 20 / 20 | 259.825 | 0,90 MB | Meshopt + Quantization |
+| `models/female/iskelet.glb` | `systems-female/iskelet.glb` | HuBMAP + Z-Anatomy | 269 / 269 | 381.373 | 1,52 MB | Meshopt + Quantization |
+| `models/female/eklem.glb` | `systems-female/eklem.glb` | HuBMAP + Z-Anatomy | 72 / 72 | 110.434 | 0,48 MB | Meshopt + Quantization |
+| `models/female/kas.glb` | `systems-female/kas.glb` | HuBMAP | 16 / 16 | 69.986 | 0,25 MB | Meshopt + Quantization |
+| `models/female/dolasim.glb` | `systems-female/dolasim.glb` | HuBMAP | 124 / 124 | 299.940 | 1,17 MB | Meshopt + Quantization |
+| `models/female/lenf.glb` | `systems-female/lenf.glb` | HuBMAP | 16 / 16 | 48.789 | 0,19 MB | Meshopt + Quantization |
+| `models/female/sinir.glb` | `systems-female/sinir.glb` | HuBMAP | 362 / 362 | 439.077 | 2,00 MB | Meshopt + Quantization |
+| `models/female/ic-organlar.glb` | `systems-female/ic-organlar.glb` | HuBMAP | 285 / 285 | 490.932 | 2,03 MB | Meshopt + Quantization |
 
-The first three are bundled into `vendor/engine.js` by `tools/assets/build-vendor.mjs`. Nothing loads from a CDN.
-
-## 4. Changes made to the human models here
-
-`tools/assets/compress-human.mjs` re-encoded every file in `systems/` and `systems-female/`
-(16-bit positions, 8-bit normals, meshopt compression). Structure names and triangle
-counts are unchanged; positions moved by at most 0.006 mm.
-
-The animal models have their own sources and licences: `veterinary/ATTRIBUTION.md`.
-
----
-
-## Türetilmiş çalışma bildirimi / Derivative notice
-
-`systems/` klasöründeki tüm `.glb` dosyaları yukarıdaki CC BY-SA kaynaklarından
-**türetilmiş çalışmalardır** ve aynı lisansla (**CC BY-SA 4.0**) dağıtılmaktadır.
-Bu dosyaları kullanan/yeniden dağıtan herkes aynı yükümlülüğü üstlenir.
-
-All `.glb` files under `systems/` are **derivative works** of the CC BY-SA sources
-above and are distributed under the same license (**CC BY-SA 4.0**). Anyone
-redistributing them assumes the same obligation.
+**Uygulanan İşlemler:** Decimate ile poligon sadeleştirme, çakışan vertex birleştirme, isim temizleme (ör. `Jejenum` -> `Jejunum`), 16-bit pozisyon / 8-bit normal quantization ve `EXT_meshopt_compression` sıkıştırması.
 
 ---
 
-## Marka / Trademark
+## 3. Açık Kaynak Yazılım Bağımlılıkları
 
-`assets/yzo-mark.png` — Yapay Zekâ Okulum logosu. **Bu depodaki lisanslar logoyu
-kapsamaz**; marka hakları saklıdır. Çatallarsanız (fork) lütfen kendi logonuzla
-değiştirin veya kaldırın.
+- **SceneView (`io.github.sceneview:sceneview:2.3.0`)** — Apache License 2.0 — https://github.com/SceneView/sceneview-android
+- **Google Filament (`1.56.0`: `filament-android`, `gltfio-android`, `filament-utils-android`)** — Apache License 2.0 — https://github.com/google/filament
+- **Jetpack Compose / AndroidX / Room / Navigation / DataStore** — Apache License 2.0
+- **Dagger Hilt (`2.52`)** — Apache License 2.0
+- **Kotlinx Coroutines / Serialization / Collections Immutable** — Apache License 2.0
+- **Google Play Asset Delivery (`asset-delivery-ktx:2.2.2`)** — Android Software Development Kit License
 
-`assets/yzo-mark.png` is the Yapay Zekâ Okulum brand mark. It is **not covered** by
-the licenses in this repository; all rights reserved. Please replace or remove it
-in forks.
+*(Eski WebView/Three.js, `three-mesh-bvh`, Inter/JetBrains Mono fontları uygulamadan kaldırılmıştır.)*
+
+---
+
+## 4. Türetilmiş Çalışma Bildirimi (ShareAlike)
+
+`app/src/main/assets/models/` altındaki tüm `.glb` dosyaları yukarıdaki **CC BY-SA** kaynaklarından türetilmiştir ve aynı lisans (**CC BY-SA 4.0**) ile dağıtılır. Uygulamanın Kotlin/Compose kaynak kodu ayrı lisanslanabilir; ancak yeniden dağıtılan türev 3B modeller CC BY-SA 4.0 şartlarına tabidir.

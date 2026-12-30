@@ -2,13 +2,15 @@
 set -euo pipefail
 
 IN_DIR="${1:-build_assets/raw_glb}"
-CORE_OUT="asset_pack_core/src/main/assets/models/male"
-SYS_OUT="asset_pack_systems/src/main/assets/models/male"
-HD_OUT="asset_pack_hd/src/main/assets/models/male"
+GENDER="${2:-male}"
+SRC_DIR="$IN_DIR/$GENDER"
+CORE_OUT="asset_pack_core/src/main/assets/models/$GENDER"
+SYS_OUT="asset_pack_systems/src/main/assets/models/$GENDER"
+HD_OUT="asset_pack_hd/src/main/assets/models/$GENDER"
 
 mkdir -p "$CORE_OUT" "$SYS_OUT" "$HD_OUT"
 
-for glb in "$IN_DIR"/*.glb; do
+for glb in "$SRC_DIR"/*.glb; do
   [ -e "$glb" ] || continue
   base="$(basename "$glb")"
   if [[ "$base" == *"_lod0.glb" ]]; then
@@ -21,4 +23,4 @@ for glb in "$IN_DIR"/*.glb; do
   echo "Optimizing $glb -> $dest (Meshopt + KTX2/ASTC)"
   gltfpack -i "$glb" -o "$dest" -cc -kn -km -tc
 done
-echo "PAD asset distribution complete."
+echo "PAD distribution complete for $GENDER."

@@ -10,8 +10,6 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.SurfaceView
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -24,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import com.anatomi.app.data.local.entity.LandmarkPinDto
@@ -36,6 +33,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
@@ -181,13 +179,18 @@ fun Anatomy3DViewport(
 
     // Lazy-load only active systems (opens with skeleton first for fast startup)
     var loadedRevision by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(state.gender, state.activeSystemIds) {
+    LaunchedEffect(state.gender, state.activeSystemIds, state.qualityProfile) {
         val needed = state.activeSystemIds.ifEmpty { setOf("skeleton") }
+        val targetLod = if (state.qualityProfile.useHighDetailLod) {
+            com.anatomi.app.engine.ModelLod.LOD0
+        } else {
+            com.anatomi.app.engine.ModelLod.LOD1
+        }
         for (sysId in needed) {
             val layer = AnatomyCatalog12.byId(sysId)
             viewModel.setLoadingState("${layer.labelTr} yükleniyor…")
             runCatching {
-                controller.ensureSystemLoaded(state.gender, sysId)
+                controller.ensureSystemLoaded(state.gender, sysId, targetLod)
             }.onFailure { err ->
                 viewModel.setErrorState(err.localizedMessage ?: "Model yükleme hatası")
             }
@@ -264,24 +267,23 @@ fun Anatomy3DViewport(
             .onSizeChanged { sz ->
                 controller.cameraController.setViewportSize(sz.width, sz.height)
             }
-            .pointerInput(state.annotationMode) {
-                if (state.annotationMode) return@pointerInput
-                detectTransformGestures { _, pan, zoom, _ ->
-                    if (kotlin.math.abs(zoom - 1f) > 0.002f) {
-                        controller.cameraController.zoomByFactor(1f / zoom)
-                        if (pan.x != 0f || pan.y != 0f) {
-                            controller.cameraController.panBy(pan.x, pan.y)
-                        }
-                    } else {
-                        controller.cameraController.orbitBy(pan.x, pan.y)
-                    }
-                }
-            }
-            .pointerInput(state.annotationMode) {
-                if (state.annotationMode) return@pointerInput
-                detectTapGestures(
-                    onTap = { offset ->
-                        controller.pickingManager.pickAt(offset.x, offset.y) { entityId ->
+    ) {
+        Scene(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
+            view = view,
+            scene = scene,
+            renderer = renderer,
+            modelLoader = modelLoader,
+            materialLoader = materialLoader,
+            environmentLoader = environmentLoader,
+            cameraNode = cameraNode,
+            cameraManipulator = null,
+            isOpaque = true,
+            onGestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { motionEvent, _ ->
+                    if (!state.annotationMode) {
+                        controller.pickingManager.pickAt(motionEvent.x, motionEvent.y) { entityId ->
                             val part = controller.findPartByEntity(entityId)
                             if (part != null) {
                                 viewModel.onMeshPicked(part.rawName, part.legacyGlbSystem, part.modernSystemId)
@@ -289,9 +291,11 @@ fun Anatomy3DViewport(
                                 viewModel.clearSelection()
                             }
                         }
-                    },
-                    onDoubleTap = { offset ->
-                        controller.pickingManager.pickAt(offset.x, offset.y) { entityId ->
+                    }
+                },
+                onDoubleTap = { motionEvent, _ ->
+                    if (!state.annotationMode) {
+                        controller.pickingManager.pickAt(motionEvent.x, motionEvent.y) { entityId ->
                             val part = controller.findPartByEntity(entityId)
                             if (part != null) {
                                 controller.cameraController.focusTarget(
@@ -306,21 +310,23 @@ fun Anatomy3DViewport(
                             }
                         }
                     }
-                )
-            }
-    ) {
-        Scene(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            view = view,
-            scene = scene,
-            renderer = renderer,
-            modelLoader = modelLoader,
-            materialLoader = materialLoader,
-            environmentLoader = environmentLoader,
-            cameraNode = cameraNode,
-            cameraManipulator = null,
-            isOpaque = true,
+                },
+                onScroll = { _, e2, _, distance ->
+                    if (!state.annotationMode) {
+                        if (e2.pointerCount >= 2) {
+                            controller.cameraController.panBy(-distance.x, -distance.y)
+                        } else {
+                            controller.cameraController.orbitBy(-distance.x, -distance.y)
+                        }
+                    }
+                },
+                onScale = { detector, _, _ ->
+                    if (!state.annotationMode) {
+                        val factor = detector.scaleFactor.coerceIn(0.8f, 1.25f)
+                        controller.cameraController.zoomByFactor(1f / factor)
+                    }
+                }
+            ),
             onViewCreated = { sceneViewRef = this },
             onFrame = { frameTimeNanos ->
                 controller.onFrame(frameTimeNanos)

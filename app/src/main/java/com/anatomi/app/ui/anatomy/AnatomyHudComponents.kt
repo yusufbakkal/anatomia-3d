@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -874,6 +875,7 @@ fun SettingsAndAttributionDialog(
     onToggleOrtho: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF161C22),
@@ -882,7 +884,7 @@ fun SettingsAndAttributionDialog(
         title = { Text("Render Kalitesi & Lisans", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("GPU Kalite Profili (Filament MSAA / SSAO / Dinamik Çözünürlük)", color = HudTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("GPU Kalite Profili (LOD / MSAA / SSAO / Dinamik Çözünürlük)", color = HudTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(RenderQualityProfile.entries) { p ->
                         FilterChip(selected = quality == p, onClick = { onQualityChange(p) }, label = { Text(p.labelTr, fontSize = 11.sp) })
@@ -900,8 +902,23 @@ fun SettingsAndAttributionDialog(
                     label = { Text(if (isOrthographic) "Kamera: Ortografik" else "Kamera: Perspektif", fontSize = 11.sp) }
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Text("3B Model ve Motor Atıfları (15 GLB paketli)", color = HudTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AttributionLinkRow("• BodyParts3D © DBCLS (CC BY-SA 2.1 JP)") {
+                        runCatching { uriHandler.openUri("https://lifesciencedb.jp/bp3d/") }
+                    }
+                    AttributionLinkRow("• Z-Anatomy TA2 Atlas (CC BY-SA 4.0)") {
+                        runCatching { uriHandler.openUri("https://github.com/Z-Anatomy/Models-of-human-anatomy") }
+                    }
+                    AttributionLinkRow("• HuBMAP Female Reference Atlas (CC BY 4.0 / birleşik CC BY-SA 4.0)") {
+                        runCatching { uriHandler.openUri("https://humanatlas.io/3d-reference-library") }
+                    }
+                    AttributionLinkRow("• SceneView 2.3.0 & Google Filament 1.56.0 (Apache 2.0)") {
+                        runCatching { uriHandler.openUri("https://github.com/google/filament") }
+                    }
+                }
                 Text(
-                    "Atıf & Lisans: BodyParts3D © DBCLS (CC BY-SA 2.1 JP) • Z-Anatomy (CC BY-SA 4.0) • HuBMAP Female Reference Atlas (CC BY 4.0 / türev CC BY-SA 4.0). Eğitim amaçlıdır.",
+                    "Türev 3B modeller ShareAlike (CC BY-SA 4.0) kapsamındadır. Eğitim amaçlıdır; klinik tanı yerine geçmez.",
                     color = Color(0xFF94A3B8),
                     fontSize = 10.sp
                 )
@@ -910,6 +927,19 @@ fun SettingsAndAttributionDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Tamam", color = HudTeal) }
         }
+    )
+}
+
+@Composable
+private fun AttributionLinkRow(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = HudGold,
+        fontSize = 11.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
     )
 }
 
