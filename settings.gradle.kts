@@ -22,3 +22,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "AnatomiApp"
 include(":app")
+include(":asset_pack_core")
+include(":asset_pack_systems")
+include(":asset_pack_hd")

@@ -12,7 +12,9 @@ hilt = "2.52"
 hiltNavigationCompose = "1.2.0"
 datastore = "1.1.1"
 coroutines = "1.9.0"
+immutableCollections = "0.3.8"
 serializationJson = "1.7.3"
+playAssetDelivery = "2.2.2"
 sceneview = "2.3.0"
 junit = "4.13.2"
 junitVersion = "1.2.1"
@@ -47,7 +49,9 @@ androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navig
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "immutableCollections" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
+play-asset-delivery-ktx = { group = "com.google.android.play", name = "asset-delivery-ktx", version.ref = "playAssetDelivery" }
 sceneview = { group = "io.github.sceneview", name = "sceneview", version.ref = "sceneview" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

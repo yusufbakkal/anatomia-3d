@@ -1,0 +1,23 @@
+material {
+    name : "AnatomiaHighlightPBR",
+    shadingModel : lit,
+    doubleSided : true,
+    blending : opaque,
+    parameters : [
+        { type : float4, name : baseColorFactor },
+        { type : float3, name : emissiveColor },
+        { type : float,  name : rimIntensity }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float ndotv = clamp(abs(dot(getWorldNormalVector(), getWorldViewVector())), 0.0, 1.0);
+        float rim = pow(1.0 - ndotv, 2.2) * materialParams.rimIntensity;
+        material.baseColor = materialParams.baseColorFactor;
+        material.emissive = vec4(materialParams.emissiveColor * (0.45 + rim), 0.0);
+        material.roughness = 0.30;
+        material.metallic = 0.12;
+    }
+}

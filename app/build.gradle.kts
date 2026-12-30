@@ -65,8 +65,10 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("glb", "gltf", "bin", "ktx", "filamat")
+        noCompress += listOf("glb", "gltf", "bin", "ktx", "ktx2", "filamat")
     }
+
+    assetPacks += listOf(":asset_pack_core", ":asset_pack_systems", ":asset_pack_hd")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -119,7 +121,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.collections.immutable)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.play.asset.delivery.ktx)
     implementation(libs.sceneview)
 
     testImplementation(libs.junit)

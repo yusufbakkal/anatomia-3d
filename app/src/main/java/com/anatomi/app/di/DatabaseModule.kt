@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.anatomi.app.data.local.AnatomiDatabase
 import com.anatomi.app.data.local.dao.AnatomyDao
+import com.anatomi.app.data.local.dao.AnatomyNodeDao
 import com.anatomi.app.data.local.dao.StudyDao
 import dagger.Module
 import dagger.Provides
@@ -30,4 +31,7 @@ object DatabaseModule {
 
     @Provides
     fun provideStudyDao(database: AnatomiDatabase): StudyDao = database.studyDao()
+
+    @Provides
+    fun provideAnatomyNodeDao(database: AnatomiDatabase): AnatomyNodeDao = database.anatomyNodeDao()
 }

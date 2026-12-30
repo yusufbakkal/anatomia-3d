@@ -1,0 +1,71 @@
+material {
+    name : "AnatomiaClippingPBR",
+    shadingModel : lit,
+    doubleSided : true,
+    blending : opaque,
+    requires : [
+        uv0,
+        tangents
+    ],
+    parameters : [
+        { type : float4, name : clipPlane },
+        { type : float,  name : clipEnabled },
+        { type : float4, name : baseColorFactor },
+        { type : float,  name : roughnessFactor },
+        { type : float,  name : metallicFactor },
+        { type : float,  name : hasBaseColorMap },
+        { type : float,  name : hasNormalMap },
+        { type : float,  name : hasMetallicRoughnessMap },
+        { type : float,  name : hasOcclusionMap },
+        { type : float3, name : cutCapColor },
+        { type : sampler2d, name : baseColorMap },
+        { type : sampler2d, name : normalMap },
+        { type : sampler2d, name : metallicRoughnessMap },
+        { type : sampler2d, name : occlusionMap }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        if (materialParams.clipEnabled > 0.5) {
+            float d = dot(getWorldPosition(), materialParams.clipPlane.xyz) - materialParams.clipPlane.w;
+            if (d < 0.0) {
+                discard;
+            }
+        }
+
+        vec2 uv = getUV0();
+        if (materialParams.hasNormalMap > 0.5 && gl_FrontFacing) {
+            material.normal = texture(materialParams_normalMap, uv).xyz * 2.0 - 1.0;
+        }
+        prepareMaterial(material);
+
+        if (!gl_FrontFacing && materialParams.clipEnabled > 0.5) {
+            material.baseColor = vec4(materialParams.cutCapColor, 1.0);
+            material.roughness = 0.62;
+            material.metallic = 0.0;
+            material.ambientOcclusion = 0.85;
+            return;
+        }
+
+        vec4 albedo = materialParams.baseColorFactor;
+        if (materialParams.hasBaseColorMap > 0.5) {
+            albedo *= texture(materialParams_baseColorMap, uv);
+        }
+        material.baseColor = albedo;
+
+        float rough = materialParams.roughnessFactor;
+        float metal = materialParams.metallicFactor;
+        if (materialParams.hasMetallicRoughnessMap > 0.5) {
+            vec4 mr = texture(materialParams_metallicRoughnessMap, uv);
+            rough *= mr.g;
+            metal *= mr.b;
+        }
+        material.roughness = clamp(rough, 0.08, 1.0);
+        material.metallic = clamp(metal, 0.0, 1.0);
+
+        if (materialParams.hasOcclusionMap > 0.5) {
+            material.ambientOcclusion = texture(materialParams_occlusionMap, uv).r;
+        }
+    }
+}
