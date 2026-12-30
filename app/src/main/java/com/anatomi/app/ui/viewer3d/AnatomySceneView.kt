@@ -292,12 +292,12 @@ fun AnatomySceneView(
             doubleSided = true
             unlit = false
         }
-        materialLoader.createUbershaderInstance(key).apply {
+        materialLoader.createUbershaderInstance(key)?.apply {
             setParameter("baseColorFactor", 1.0f, 0.82f, 0.36f, 1.0f)
             setParameter("emissiveFactor", 0.42f, 0.28f, 0.0f)
             setParameter("roughnessFactor", 0.30f)
             setParameter("metallicFactor", 0.12f)
-        }
+        } ?: materialLoader.createColorInstance(Color(0xFFFFD15C), 0.12f, 0.30f, 0.5f)
     }
     var ghostMaterial by remember(materialLoader) {
         val key = MaterialProvider.MaterialKey().apply {
@@ -305,17 +305,24 @@ fun AnatomySceneView(
             alphaMode = 2 // BLEND
         }
         mutableStateOf(
-            materialLoader.createUbershaderInstance(key).apply {
+            materialLoader.createUbershaderInstance(key)?.apply {
                 setParameter("baseColorFactor", 0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f))
                 setParameter("roughnessFactor", 0.72f)
                 setParameter("metallicFactor", 0.0f)
-            }
+            } ?: materialLoader.createColorInstance(
+                Color(0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f)),
+                0.0f,
+                0.72f,
+                0.2f
+            )
         )
     }
 
     // Update ghost material safely when opacity slider changes
     LaunchedEffect(ghostOpacity) {
-        ghostMaterial.setParameter("baseColorFactor", 0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f))
+        runCatching {
+            ghostMaterial.setParameter("baseColorFactor", 0.55f, 0.62f, 0.68f, ghostOpacity.coerceIn(0.08f, 0.8f))
+        }
     }
 
     // Loaded systems keyed by "$gender:$glbSystemId"
@@ -346,7 +353,7 @@ fun AnatomySceneView(
                 doubleSided = true
                 alphaMode = if (isTranslucent) 2 else 0 // 2 = BLEND, 0 = OPAQUE
             }
-            materialLoader.createUbershaderInstance(matKey).apply {
+            materialLoader.createUbershaderInstance(matKey)?.apply {
                 setParameter(
                     "baseColorFactor",
                     spec.color.red,
@@ -356,7 +363,7 @@ fun AnatomySceneView(
                 )
                 setParameter("roughnessFactor", spec.roughness)
                 setParameter("metallicFactor", spec.metallic)
-            }
+            } ?: materialLoader.createColorInstance(spec.color, spec.metallic, spec.roughness, spec.reflectance)
         }
     }
 
@@ -386,15 +393,23 @@ fun AnatomySceneView(
                 val size = modelNode.size
                 val center = modelNode.center
                 val maxDim = max(size.x, max(size.y, size.z)).coerceAtLeast(0.001f)
-                val scale = TARGET_BODY_HEIGHT / maxDim
+                // KHR_mesh_quantization reports raw INT16 bounding box extents (>100) in gltfio;
+                // use verified real-world body dimensions (male: 1.70m Y[0..1.70], female: 1.60m Y[-0.80..0.80])
+                val (scale, offset) = if (maxDim > 50f) {
+                    if (gender == "female") {
+                        1.45f to Float3(0f, 0f, 0f)
+                    } else {
+                        1.38f to Float3(0f, -0.85f * 1.38f, 0f)
+                    }
+                } else {
+                    val s = TARGET_BODY_HEIGHT / maxDim
+                    s to Float3(-center.x * s, -center.y * s, -center.z * s)
+                }
                 Log.i(
                     "AnatomyScene",
-                    "Loaded $assetPath renderables=${modelNode.renderableNodes.size} size=$size center=$center scale=$scale"
+                    "Loaded $assetPath renderables=${modelNode.renderableNodes.size} rawSize=$size center=$center -> scale=$scale offset=$offset"
                 )
-                GenderTransform(
-                    scale = scale,
-                    offset = Float3(-center.x * scale, -center.y * scale, -center.z * scale)
-                )
+                GenderTransform(scale = scale, offset = offset)
             }
 
             modelNode.scale = Scale(transform.scale)
