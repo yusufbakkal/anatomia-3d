@@ -175,7 +175,7 @@ object AnatomyCatalog12 {
         AnatomySystemLayer("sensory", "Duyu Organları", "Organa sensuum", "sensory.glb", "sinir", Color(0xFF7DD3FC)),
         AnatomySystemLayer("visceral", "İç Organlar", "Visceralia", "visceral.glb", "ic-organlar", Color(0xFFC88362)),
         AnatomySystemLayer("reproductive", "Üreme Sistemi", "Systema genitale", "reproductive_male.glb", "ic-organlar", Color(0xFFF472B6)),
-        AnatomySystemLayer("integumentary_contour", "Deri Konturu", "Integumentum commune", "integumentary_contour.glb", "deri", Color(0xFFD6A489))
+        AnatomySystemLayer("integumentary_contour", "Deri (Kadın)", "Integumentum commune", "integumentary_contour.glb", "deri", Color(0xFFD6A489))
     )
 
     val regions: ImmutableList<AnatomyRegionFilter> = persistentListOf(

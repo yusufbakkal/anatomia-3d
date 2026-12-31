@@ -1,5 +1,6 @@
 package com.anatomi.app.engine
 
+import android.util.Log
 import com.anatomi.app.ui.viewer3d.TissueMaterialSpec
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -22,6 +23,7 @@ class FilamentMaterialManager(
 
     private var highlightInstance: MaterialInstance? = null
     private var xrayInstance: MaterialInstance? = null
+    private var xrayIsCustomShader = false
 
     val hasCompiledClippingShader: Boolean
         get() = customClippingMaterial != null
@@ -34,18 +36,27 @@ class FilamentMaterialManager(
         clippingBuf?.let { buf ->
             runCatching {
                 customClippingMaterial = Material.Builder().payload(buf, buf.remaining()).build(engine)
-            }
-        }
+                Log.i("FilamentMaterial", "Loaded compiled clipping_pbr.filamat")
+            }.onFailure { Log.w("FilamentMaterial", "Failed to load clipping_pbr.filamat, using fallback") }
+        } ?: Log.i("FilamentMaterial", "clipping_pbr.filamat not present; using centroid clipping fallback")
+
         xrayBuf?.let { buf ->
             runCatching {
                 customXRayMaterial = Material.Builder().payload(buf, buf.remaining()).build(engine)
-            }
-        }
+                if (!xrayIsCustomShader) {
+                    xrayInstance = null
+                }
+                Log.i("FilamentMaterial", "Loaded compiled xray_fade.filamat")
+            }.onFailure { Log.w("FilamentMaterial", "Failed to load xray_fade.filamat, using ubershader fallback") }
+        } ?: Log.i("FilamentMaterial", "xray_fade.filamat not present; using ubershader translucent fallback")
+
         highlightBuf?.let { buf ->
             runCatching {
                 customHighlightMaterial = Material.Builder().payload(buf, buf.remaining()).build(engine)
-            }
-        }
+                highlightInstance = null
+                Log.i("FilamentMaterial", "Loaded compiled highlight_pbr.filamat")
+            }.onFailure { Log.w("FilamentMaterial", "Failed to load highlight_pbr.filamat, using ubershader fallback") }
+        } ?: Log.i("FilamentMaterial", "highlight_pbr.filamat not present; using ubershader emissive fallback")
     }
 
     fun getHighlightMaterial(): MaterialInstance {
@@ -72,12 +83,17 @@ class FilamentMaterialManager(
 
     fun getXRayMaterial(opacity: Float = 0.18f): MaterialInstance {
         val inst = xrayInstance ?: run {
-            val created = customXRayMaterial?.createInstance()?.apply {
-                setParameter("tintColor", 0.52f, 0.62f, 0.72f, opacity)
-                setParameter("rimColor", 0.18f, 0.83f, 0.75f)
-                setParameter("rimPower", 2.4f)
-                setParameter("opacity", opacity)
-            } ?: run {
+            val custom = customXRayMaterial
+            val created = if (custom != null && custom.hasParameter("opacity")) {
+                xrayIsCustomShader = true
+                custom.createInstance().apply {
+                    if (custom.hasParameter("tintColor")) setParameter("tintColor", 0.52f, 0.62f, 0.72f, opacity)
+                    if (custom.hasParameter("rimColor")) setParameter("rimColor", 0.18f, 0.83f, 0.75f)
+                    if (custom.hasParameter("rimPower")) setParameter("rimPower", 2.4f)
+                    setParameter("opacity", opacity)
+                }
+            } else {
+                xrayIsCustomShader = false
                 val key = MaterialProvider.MaterialKey().apply {
                     doubleSided = true
                     alphaMode = 2 // BLEND
@@ -92,9 +108,9 @@ class FilamentMaterialManager(
             created
         }
         runCatching {
-            if (customXRayMaterial != null) {
+            if (inst.material.hasParameter("opacity")) {
                 inst.setParameter("opacity", opacity.coerceIn(0.08f, 0.55f))
-            } else {
+            } else if (inst.material.hasParameter("baseColorFactor")) {
                 inst.setParameter("baseColorFactor", 0.55f, 0.64f, 0.72f, opacity.coerceIn(0.08f, 0.65f))
             }
         }

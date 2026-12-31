@@ -73,7 +73,6 @@ class AnatomySceneController(
     private val loadedRecords = HashMap<String, LoadedGlbRecord>()
     private val entityToPart = HashMap<Int, LoadedEntityPart>(4096)
     private val lightEntities = ArrayList<Int>(3)
-    private var indirectLight: IndirectLight? = null
     private var attachedToMemoryCallbacks = false
 
     // High-frequency 60/120Hz mutable state (read directly without triggering Compose recomposition)
@@ -97,22 +96,7 @@ class AnatomySceneController(
     }
 
     private fun setupStudioLighting() {
-        val shBands = floatArrayOf(
-            0.36f, 0.38f, 0.42f,
-            0.04f, 0.05f, 0.06f,
-            0.18f, 0.19f, 0.21f,
-            0.02f, 0.02f, 0.03f,
-            0.01f, 0.01f, 0.01f,
-            0.03f, 0.03f, 0.04f,
-            -0.02f, -0.02f, -0.01f,
-            0.02f, 0.02f, 0.02f,
-            0.03f, 0.02f, 0.02f
-        )
-        indirectLight = IndirectLight.Builder()
-            .irradiance(3, shBands)
-            .intensity(32_000f)
-            .build(engine)
-        scene.indirectLight = indirectLight
+        qualityController.initProgrammaticFallbackIbl()
 
         fun addDirLight(r: Float, g: Float, b: Float, intensity: Float, dx: Float, dy: Float, dz: Float) {
             val e = EntityManager.get().create()
@@ -136,8 +120,11 @@ class AnatomySceneController(
         val clip = assetProvider.readOptionalMaterialBytes("clipping_pbr.filamat")
         val xray = assetProvider.readOptionalMaterialBytes("xray_fade.filamat")
         val hi = assetProvider.readOptionalMaterialBytes("highlight_pbr.filamat")
+        val ibl = assetProvider.readOptionalEnvironmentBytes("studio_ibl.ktx")
+        val skybox = assetProvider.readOptionalEnvironmentBytes("studio_skybox.ktx")
         withContext(Dispatchers.Main.immediate) {
             materialManager.loadOptionalCompiledShaders(clip, xray, hi)
+            qualityController.loadKtxStudioEnvironment(ibl, skybox)
         }
     }
 
@@ -263,6 +250,8 @@ class AnatomySceneController(
         }
     }
 
+    private val floatingPregnancyRegex = Regex("placenta|amnion|umbilical", RegexOption.IGNORE_CASE)
+
     fun applySceneVisibilityAndMaterials(
         gender: BodyGender,
         activeSystemIds: Set<String>,
@@ -301,7 +290,8 @@ class AnatomySceneController(
                 val notClipped = !eq.enabled || materialManager.hasCompiledClippingShader ||
                     !clippingController.isWorldPointClipped(part.worldCenterX, part.worldCenterY, part.worldCenterZ, eq)
 
-                val visible = systemVisible && regionOk && depthOk && notHidden && notIsolatedOut && notClipped
+                val notPregnancyOutlier = !(sameGender && gender == BodyGender.FEMALE && floatingPregnancyRegex.containsMatchIn(part.rawName))
+                val visible = systemVisible && regionOk && depthOk && notHidden && notIsolatedOut && notClipped && notPregnancyOutlier
                 rm.setLayerMask(ri, 0xFF, if (visible) 0xFF else 0x00)
                 if (!visible) continue
 
@@ -406,7 +396,6 @@ class AnatomySceneController(
             }
         }
         lightEntities.clear()
-        indirectLight?.let { runCatching { engine.destroyIndirectLight(it) } }
         materialManager.destroy()
         qualityController.destroy()
         runCatching { resourceLoader.destroy() }

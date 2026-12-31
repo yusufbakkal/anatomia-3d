@@ -9,3 +9,4 @@ signing.properties
 build/
 /app/build/
 .DS_Store
+tools/filament_bin/

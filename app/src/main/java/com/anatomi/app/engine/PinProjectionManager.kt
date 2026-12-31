@@ -65,10 +65,3 @@ class PinProjectionManager {
         return placed
     }
 }
-
-class BoneAttachmentLayerController {
-    fun filterAttachmentPins(allPins: List<LandmarkPinDto>, showAttachments: Boolean): List<LandmarkPinDto> {
-        if (!showAttachments) return emptyList()
-        return allPins.filter { it.kind == "origin" || it.kind == "insertion" }
-    }
-}

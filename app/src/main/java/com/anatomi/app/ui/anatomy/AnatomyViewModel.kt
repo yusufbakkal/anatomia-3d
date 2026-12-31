@@ -11,8 +11,8 @@ import com.anatomi.app.data.local.entity.LandmarkPinDto
 import com.anatomi.app.data.local.entity.SavedBookmarkEntity
 import com.anatomi.app.data.repository.AnatomyRepository
 import com.anatomi.app.domain.DissectionCommandStack
+import com.anatomi.app.engine.LocalAssetProvider
 import com.anatomi.app.engine.ModelAssetProvider
-import com.anatomi.app.engine.PlayAssetPackProvider
 import com.anatomi.app.ui.viewer3d.AnatomyMetadataResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
@@ -33,11 +33,11 @@ class AnatomyViewModel @Inject constructor(
     private val repository: AnatomyRepository,
     private val fullCatalogLoader: Full3DCatalogLoader,
     val metadataResolver: AnatomyMetadataResolver,
-    private val playAssetPackProvider: PlayAssetPackProvider,
+    private val localAssetProvider: LocalAssetProvider,
     private val ttsManager: LatinTtsManager
 ) : ViewModel() {
 
-    val assetProvider: ModelAssetProvider = playAssetPackProvider
+    val assetProvider: ModelAssetProvider = localAssetProvider
 
     private val json = Json { ignoreUnknownKeys = true }
     private val commandStack = DissectionCommandStack()
@@ -80,12 +80,26 @@ class AnatomyViewModel @Inject constructor(
     fun toggleGender() {
         _uiState.update { st ->
             val next = if (st.gender == BodyGender.MALE) BodyGender.FEMALE else BodyGender.MALE
-            st.copy(gender = next, selectedParts = persistentListOf(), activeJointConfig = null)
+            val nextSystems = if (next == BodyGender.MALE) {
+                (st.activeSystemIds - "integumentary_contour").ifEmpty { setOf("skeleton") }.toPersistentSet()
+            } else {
+                st.activeSystemIds
+            }
+            st.copy(
+                gender = next,
+                activeSystemIds = nextSystems,
+                selectedParts = persistentListOf(),
+                activeJointConfig = null
+            )
         }
     }
 
     fun toggleSystem(systemId: String) {
         _uiState.update { st ->
+            if (systemId == "integumentary_contour" && st.gender == BodyGender.MALE && systemId !in st.activeSystemIds) {
+                showNotice("Deri katmanı yalnızca Kadın modelinde mevcut")
+                return@update st
+            }
             val current = st.activeSystemIds
             val next = if (systemId in current) {
                 if (current.size <= 1) return@update st

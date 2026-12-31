@@ -38,6 +38,7 @@ interface ModelAssetProvider {
     fun observePackAvailability(systemId: String, lod: ModelLod = ModelLod.LOD1): Flow<AssetDownloadState>
     suspend fun readModelBuffer(gender: BodyGender, systemId: String, lod: ModelLod = ModelLod.LOD1): ResolvedModelBytes
     suspend fun readOptionalMaterialBytes(fileName: String): ByteBuffer?
+    suspend fun readOptionalEnvironmentBytes(fileName: String): ByteBuffer?
 }
 
 @Singleton
@@ -64,15 +65,16 @@ class LocalAssetProvider @Inject constructor(
             add("models/${gender.key}/$baseName$lodSuffix")
             add("models/${gender.key}/$baseName.glb")
             add("models/${gender.key}/${layer.legacyGlbSystem}.glb")
-            if (gender == BodyGender.FEMALE && layer.legacyGlbSystem == "deri") {
-                add("models/female/deri.glb")
-            } else if (gender == BodyGender.MALE && layer.legacyGlbSystem == "deri") {
-                add("models/female/deri.glb")
-            }
         }
 
         val assetPath = candidates.firstOrNull { assetExists(it) }
-            ?: throw IllegalStateException("3B model varlığı bulunamadı: ${candidates.joinToString()}")
+            ?: throw IllegalStateException(
+                if (systemId == "integumentary_contour" && gender == BodyGender.MALE) {
+                    "Erkek modelde deri katmanı mevcut değil; Kadın modeline geçin."
+                } else {
+                    "3B model varlığı bulunamadı: ${candidates.joinToString()}"
+                }
+            )
 
         val bytes = context.assets.open(assetPath).use { it.readBytes() }
         val direct = ByteBuffer.allocateDirect(bytes.size)
@@ -85,8 +87,11 @@ class LocalAssetProvider @Inject constructor(
         )
     }
 
-    override suspend fun readOptionalMaterialBytes(fileName: String): ByteBuffer? = withContext(Dispatchers.IO) {
-        val path = "materials/$fileName"
+    override suspend fun readOptionalMaterialBytes(fileName: String): ByteBuffer? = readOptionalAsset("materials/$fileName")
+
+    override suspend fun readOptionalEnvironmentBytes(fileName: String): ByteBuffer? = readOptionalAsset("environments/$fileName")
+
+    private suspend fun readOptionalAsset(path: String): ByteBuffer? = withContext(Dispatchers.IO) {
         if (!assetExists(path)) return@withContext null
         val bytes = context.assets.open(path).use { it.readBytes() }
         ByteBuffer.allocateDirect(bytes.size).apply {
@@ -178,4 +183,7 @@ class PlayAssetPackProvider @Inject constructor(
 
     override suspend fun readOptionalMaterialBytes(fileName: String): ByteBuffer? =
         localFallback.readOptionalMaterialBytes(fileName)
+
+    override suspend fun readOptionalEnvironmentBytes(fileName: String): ByteBuffer? =
+        localFallback.readOptionalEnvironmentBytes(fileName)
 }

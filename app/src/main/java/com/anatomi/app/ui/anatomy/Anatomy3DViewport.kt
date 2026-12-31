@@ -161,9 +161,10 @@ fun Anatomy3DViewport(
         }
     }
 
-    // Load optional compiled .filamat shaders once
+    // Load compiled .filamat shaders & .ktx studio IBL/skybox once
     LaunchedEffect(controller) {
         controller.initOptionalCompiledShaders()
+        controller.qualityController.applyBackground(state.backgroundTheme)
     }
 
     // Apply quality & background theme updates
