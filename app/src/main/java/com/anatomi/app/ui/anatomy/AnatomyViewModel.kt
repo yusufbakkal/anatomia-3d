@@ -13,6 +13,7 @@ import com.anatomi.app.data.repository.AnatomyRepository
 import com.anatomi.app.domain.DissectionCommandStack
 import com.anatomi.app.engine.LocalAssetProvider
 import com.anatomi.app.engine.ModelAssetProvider
+import com.anatomi.app.ui.detail.AnatomicalAttachmentData
 import com.anatomi.app.ui.viewer3d.AnatomyMetadataResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
@@ -80,14 +81,9 @@ class AnatomyViewModel @Inject constructor(
     fun toggleGender() {
         _uiState.update { st ->
             val next = if (st.gender == BodyGender.MALE) BodyGender.FEMALE else BodyGender.MALE
-            val nextSystems = if (next == BodyGender.MALE) {
-                (st.activeSystemIds - "integumentary_contour").ifEmpty { setOf("skeleton") }.toPersistentSet()
-            } else {
-                st.activeSystemIds
-            }
             st.copy(
                 gender = next,
-                activeSystemIds = nextSystems,
+                activeSystemIds = st.activeSystemIds.ifEmpty { setOf("skeleton") }.toPersistentSet(),
                 selectedParts = persistentListOf(),
                 activeJointConfig = null
             )
@@ -225,9 +221,12 @@ class AnatomyViewModel @Inject constructor(
                 roomNode.toSelectedPart()
             } else {
                 val resolved = metadataResolver.resolvePicked(legacySystemId, rawMeshName)
+                val normId = rawMeshName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+                val attachment = AnatomicalAttachmentData.forStructure(normId)
+                    ?: AnatomicalAttachmentData.forStructure(resolved.latinBase.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_'))
                 SelectedAnatomyPart(
                     rawMeshName = rawMeshName,
-                    nodeId = rawMeshName.lowercase().replace(" ", "_"),
+                    nodeId = normId,
                     latinName = resolved.latinName,
                     turkishName = resolved.englishName,
                     englishName = resolved.englishName,
@@ -237,12 +236,12 @@ class AnatomyViewModel @Inject constructor(
                     hierarchyPath = "${resolved.systemTr} > ${resolved.regionLabel} > ${resolved.latinName}",
                     structureType = modernSystemId,
                     description = resolved.definition,
-                    origin = "",
-                    insertion = "",
+                    origin = attachment?.origo.orEmpty(),
+                    insertion = attachment?.insertio.orEmpty(),
                     innervation = "",
                     bloodSupply = "",
-                    action = "",
-                    clinicalNotes = ""
+                    action = attachment?.function.orEmpty(),
+                    clinicalNotes = attachment?.bonyMarkings.orEmpty()
                 )
             }
             _uiState.update { st ->

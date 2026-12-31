@@ -27,7 +27,11 @@ class DatabaseSeeder @Inject constructor(
 
     suspend fun seedIfEmpty() = withContext(Dispatchers.IO) {
         // Re-seed if DB only has the small curated sample (< 100 rows) so full lexicon+definitions are indexed
-        if (anatomyNodeDao.countNodes() > 100) return@withContext
+        val existingCount = anatomyNodeDao.countNodes()
+        if (existingCount > 100) {
+            Log.i("DatabaseSeeder", "Room FTS4 already indexed: $existingCount nodes")
+            return@withContext
+        }
 
         metadataResolver.ensureLoaded()
         val entities = ArrayList<AnatomyNodeEntity>(3500)
